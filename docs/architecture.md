@@ -29,6 +29,10 @@ web/                    draws observed + predictions, fetches truth on Reveal
   the static map. Nothing else. Three baselines live here: constant velocity, hold
   last position, and lane-aware, which keeps the fitted speed but follows the bike
   lane and draws lane-shaped regions instead of circles.
+- **`tracks/`** prepares real tracks: it cuts each track into windows (2 s of history,
+  4 s of future, never across a gap in the timestamps) and assigns whole locations to
+  train, calibration and test before any window is cut (ADR 0003). A check fails the
+  split if any location or track lands in two splits.
 - **`eval/`** scores predictions: whether the true point falls inside each horizon
   region (coverage), and the region's area. Results are reported per scene and per
   location group. Run `python -m eval.report --scenes web/public/scenes`.

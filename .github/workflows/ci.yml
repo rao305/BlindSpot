@@ -26,8 +26,8 @@ jobs:
         run: ruff format --check .
       - name: Type check
         run: |
-          if [ -n "$(git ls-files 'sim/*.py' 'models/*.py' 'eval/*.py')" ]; then
-            mypy $(git ls-files -z 'sim/*.py' 'models/*.py' 'eval/*.py' | xargs -0 -n1 dirname | sort -u)
+          if [ -n "$(git ls-files 'sim/*.py' 'models/*.py' 'eval/*.py' 'tracks/*.py')" ]; then
+            mypy $(git ls-files -z 'sim/*.py' 'models/*.py' 'eval/*.py' 'tracks/*.py' | xargs -0 -n1 dirname | sort -u)
           else
             echo "No Python packages yet"
           fi
