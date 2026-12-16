@@ -38,6 +38,10 @@ web/                    draws observed + predictions, fetches truth on Reveal
   train, calibration and test before any window is cut (ADR 0003). A check fails the
   split if any location or track lands in two splits. `tracks/ind.py` reads inD
   recordings into cyclist tracks at 10 Hz and counts eligible tracks per location.
+  `tracks/av2.py` does the same for Argoverse 2 motion forecasting scenarios, with the
+  city as the location group, so a held-out split holds out a whole city. It needs
+  `pyarrow` (`pip install -e .[av2]`). Argoverse 2 is CC BY-NC-SA 4.0 and
+  non-commercial only, and none of its data is kept in the repository.
 - **`eval/`** scores predictions: whether the true point falls inside each horizon
   region (coverage), and the region's area. Results are reported per scene and per
   location group. Run `python -m eval.report --scenes web/public/scenes`.
