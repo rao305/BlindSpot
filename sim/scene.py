@@ -16,7 +16,7 @@ import math
 import random
 from dataclasses import dataclass, field
 
-from .geometry import Json, Point, Rect, line_of_sight_clear
+from .geometry import Json, Point, Polygon, Rect, line_of_sight_clear, segment_intersects_convex
 
 CLOCK_HZ = 10
 DURATION_S = 10.0
@@ -48,15 +48,31 @@ class StaticMap:
     bands: tuple[tuple[str, float, float], ...] = ROAD_BANDS
     blockers: tuple[Rect, ...] = (VAN,)
     observer: Point = OBSERVER
+    # Extra drawn areas, such as a side street. Drawn by the viewer, not used by physics.
+    areas: tuple[tuple[str, Rect], ...] = ()
 
     def to_json(self) -> Json:
-        return {
+        out: Json = {
             "road_x": list(self.road_x),
             "bands": [{"name": n, "y_min": lo, "y_max": hi} for n, lo, hi in self.bands],
             "blockers": [dict(kind="van", **b.to_json()) for b in self.blockers],
             "observer": list(self.observer),
             "bike_lane_center_y": BIKE_LANE_CENTER_Y,
         }
+        if self.areas:
+            out["areas"] = [dict(name=n, **r.to_json()) for n, r in self.areas]
+        return out
+
+
+@dataclass(frozen=True)
+class MovingBlocker:
+    """Something that blocks the view and moves, such as a turning car."""
+
+    kind: str
+    polygons: tuple[Polygon, ...]  # one per frame
+
+    def to_json(self) -> Json:
+        return {"kind": self.kind, "polygons": [[list(q) for q in poly] for poly in self.polygons]}
 
 
 @dataclass
@@ -68,6 +84,8 @@ class Scene:
     timestamps: list[float]
     truth_xy: list[Point]
     params: dict[str, float] = field(default_factory=dict)
+    moving_blockers: tuple[MovingBlocker, ...] = ()
+    location_group: str = "sim_straight_road_v1"
 
 
 def timestamps(duration_s: float = DURATION_S, hz: int = CLOCK_HZ) -> list[float]:
@@ -161,4 +179,10 @@ def visibility_mask(scene: Scene) -> list[bool]:
     """Per-frame line of sight from the fixed observer to the cyclist."""
     obs = scene.static_map.observer
     blockers = list(scene.static_map.blockers)
-    return [line_of_sight_clear(obs, xy, blockers) for xy in scene.truth_xy]
+    return [
+        line_of_sight_clear(obs, xy, blockers)
+        and not any(
+            segment_intersects_convex(obs, xy, m.polygons[k]) for m in scene.moving_blockers
+        )
+        for k, xy in enumerate(scene.truth_xy)
+    ]
