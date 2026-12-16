@@ -51,6 +51,6 @@ plus `vite build`. Run the same locally with:
 
 ```bash
 python -m pip install pytest ruff mypy
-ruff check . && ruff format --check . && mypy sim models && python -m pytest -q
+ruff check . && ruff format --check . && mypy sim models eval tracks && python -m pytest -q
 cd web && npm ci && npm run typecheck && npm run build
 ```
