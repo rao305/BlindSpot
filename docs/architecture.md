@@ -41,6 +41,10 @@ web/                    draws observed + predictions, fetches truth on Reveal
 - **`eval/`** scores predictions: whether the true point falls inside each horizon
   region (coverage), and the region's area. Results are reported per scene and per
   location group. Run `python -m eval.report --scenes web/public/scenes`.
+  `eval/calibrate.py` sizes the regions by split conformal prediction: one scale per
+  horizon, chosen on calibration scenes so the scaled regions cover the truth a set
+  fraction of the time (90% by default) on fresh scenes. With equal coverage, the
+  predictor with the smaller regions is the better one. Run `python -m eval.calibrate`.
 - **`web/`** is a Vite + TypeScript canvas viewer. It never computes a prediction. It
   plays the observed frames, freezes, draws the tracker path and regions, and asks for
   `truth.json` only when Reveal is pressed.
