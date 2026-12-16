@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BlindSpot Replay</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <h1>BlindSpot Replay</h1>
+        <span id="source-label" class="chip">simulated</span>
+      </header>
+
+      <div class="scene-row">
+        <label for="scene-select">Scene</label>
+        <select id="scene-select"></select>
+      </div>
+
+      <div id="stage" class="stage">
+        <canvas id="canvas" aria-label="Top-down replay of a cyclist passing a parked van"></canvas>
+      </div>
+
+      <p id="status" class="status" aria-live="polite">Loading…</p>
+
+      <div class="controls">
+        <button id="step-back" type="button" aria-label="Step back 0.1 seconds">◀</button>
+        <button id="play" type="button" class="play">Play</button>
+        <button id="step-fwd" type="button" aria-label="Step forward 0.1 seconds">▶</button>
+        <input id="scrub" type="range" min="0" max="100" step="1" value="0" aria-label="Time" />
+        <span id="clock" class="clock">0.0 s</span>
+      </div>
+
+      <button id="reveal" type="button" class="reveal">Reveal actual path</button>
+
+      <ul class="legend">
+        <li><i class="dot seen"></i>seen by camera</li>
+        <li><i class="ring"></i>last seen</li>
+        <li><i class="dash guess"></i>constant-velocity guess</li>
+        <li><i class="dash truth"></i>actual path (after reveal)</li>
+      </ul>
+      <p class="note">
+        Circles at +0.5, +1 and +2 s are placeholder sizes, not calibrated yet.
+        Offline forecasting demo only; no road-safety claim.
+      </p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -32,6 +32,17 @@ fetches only when Reveal is pressed.
 
 Progress is tracked in the GitHub milestones and issues.
 
+## Run the replay
+
+```bash
+python -m sim.export --out web/public/scenes   # regenerate scene bundles (already committed)
+cd web && npm ci && npm run dev                # open the printed local URL
+```
+
+Pick a scene, press Play. The view freezes when the van hides the cyclist and shows
+the tracker line and its regions. Reveal loads the true path. Keys: Space plays or
+pauses, R reveals, arrow keys step one frame.
+
 ## Checks
 
 CI runs on every PR and on pushes to main: `ruff check`, `ruff format --check`,
@@ -41,4 +52,5 @@ plus `vite build`. Run the same locally with:
 ```bash
 python -m pip install pytest ruff mypy
 ruff check . && ruff format --check . && mypy sim models && python -m pytest -q
+cd web && npm ci && npm run typecheck && npm run build
 ```

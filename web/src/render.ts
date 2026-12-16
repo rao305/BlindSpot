@@ -1,0 +1,269 @@
+import type { Baseline, Observed, XY } from "./types";
+
+interface View {
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
+}
+
+// World windows in meters. The wide one fits the whole 10 s ride; the narrow one
+// (phones) crops to the van and the occlusion window so everything stays legible.
+const WIDE: View = { xMin: -4, xMax: 44, yMin: -8, yMax: 9 };
+const NARROW: View = { xMin: -1, xMax: 33, yMin: -7.6, yMax: 6 };
+const NARROW_BELOW_PX = 600;
+
+const COLORS = {
+  ground: "#1e2a1f",
+  sidewalk: "#3a3f45",
+  parking: "#2c3136",
+  bike_lane: "#1f4d3a",
+  travel_lane: "#24282d",
+  marking: "#d7dde3",
+  van: "#cfd8dc",
+  shadow: "rgba(0, 0, 0, 0.35)",
+  seen: "#4fc3f7",
+  sight: "rgba(129, 199, 132, 0.8)",
+  lost: "rgba(239, 83, 80, 0.85)",
+  guess: "#ffd54f",
+  truth: "#ff7043",
+  text: "#e8ecf1",
+  muted: "#9aa4b1",
+};
+
+export interface Frame {
+  t: number; // seconds
+  index: number; // 10 Hz frame index at or before t
+  observed: Observed;
+  baseline: Baseline | null;
+  truth: XY[] | null; // null until Reveal
+}
+
+export class Renderer {
+  private ctx: CanvasRenderingContext2D;
+  private view: View = WIDE;
+  private scale = 1; // CSS px per meter
+  private widthCss = 0;
+  private heightCss = 0;
+
+  constructor(private canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas 2D is not available");
+    this.ctx = ctx;
+  }
+
+  resize(widthCss: number): void {
+    const dpr = window.devicePixelRatio || 1;
+    this.widthCss = widthCss;
+    this.view = widthCss < NARROW_BELOW_PX ? NARROW : WIDE;
+    const aspect = (this.view.xMax - this.view.xMin) / (this.view.yMax - this.view.yMin);
+    this.heightCss = Math.round(widthCss / aspect);
+    this.canvas.style.height = `${this.heightCss}px`;
+    this.canvas.width = Math.round(widthCss * dpr);
+    this.canvas.height = Math.round(this.heightCss * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.scale = widthCss / (this.view.xMax - this.view.xMin);
+  }
+
+  // World meters (y up) to canvas CSS px (y down).
+  private px(p: XY): [number, number] {
+    const v = this.view;
+    return [(p[0] - v.xMin) * this.scale, (v.yMax - p[1]) * this.scale];
+  }
+
+  draw(f: Frame): void {
+    const ctx = this.ctx;
+    const map = f.observed.static_local_map;
+    const obs = f.observed.observation;
+    const VIEW = this.view;
+    const fontPx = Math.max(11, Math.min(14, this.widthCss / 45));
+    ctx.clearRect(0, 0, this.widthCss, this.heightCss);
+    ctx.fillStyle = COLORS.ground;
+    ctx.fillRect(0, 0, this.widthCss, this.heightCss);
+
+    // Road cross-section.
+    for (const band of map.bands) {
+      ctx.fillStyle = COLORS[band.name as keyof typeof COLORS] ?? COLORS.travel_lane;
+      const [x0, y0] = this.px([VIEW.xMin, band.y_max]);
+      const [x1, y1] = this.px([VIEW.xMax, band.y_min]);
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+    this.line([VIEW.xMin, 1.5], [VIEW.xMax, 1.5], COLORS.marking, 1.5);
+    this.line([VIEW.xMin, 5.0], [VIEW.xMax, 5.0], COLORS.marking, 1.5, [10, 10]);
+    this.label("bike lane", [VIEW.xMin + 0.5, -0.6], COLORS.muted, fontPx * 0.85, "left");
+
+    // Region the van hides from the camera, then the van itself.
+    for (const b of map.blockers) this.shadow(map.observer, b);
+    for (const b of map.blockers) {
+      ctx.fillStyle = COLORS.van;
+      const [x0, y0] = this.px([b.x_min, b.y_max]);
+      const [x1, y1] = this.px([b.x_max, b.y_min]);
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      this.label("VAN", [(b.x_min + b.x_max) / 2, (b.y_min + b.y_max) / 2 - 0.35], "#263238", fontPx, "center");
+    }
+
+    // Camera.
+    const [cx, cy] = this.px(map.observer);
+    ctx.fillStyle = COLORS.text;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+    ctx.fill();
+    this.label("camera", [map.observer[0] + 0.9, map.observer[1]], COLORS.text, fontPx, "left");
+
+    const visibleNow = obs.mask[f.index];
+    const nowXY = obs.visible_xy_or_null[f.index];
+    const b = f.baseline;
+    const hiddenSince = b && f.index > b.freeze_index ? b.t_freeze : null;
+
+    // Observed trail up to now.
+    ctx.fillStyle = COLORS.seen;
+    for (let i = 0; i <= f.index; i++) {
+      const p = obs.visible_xy_or_null[i];
+      if (!p) continue;
+      const [x, y] = this.px(p);
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Constant-velocity guess, drawn from the moment sight is lost.
+    if (b && hiddenSince !== null) {
+      const lastSeen = obs.visible_xy_or_null[b.freeze_index] as XY;
+      const pts = b.path.map((r) => [r[1], r[2]] as XY);
+      this.polyline(pts, COLORS.guess, 2, [6, 6]);
+      for (const h of b.horizons) {
+        const [hx, hy] = this.px(h.xy);
+        ctx.strokeStyle = COLORS.guess;
+        ctx.globalAlpha = 0.7;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(hx, hy, h.radius_m * this.scale, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        this.label(`+${h.dt}s`, [h.xy[0], h.xy[1] + h.radius_m + 0.35], COLORS.guess, fontPx * 0.85, "center");
+      }
+      // Where the guess says the cyclist is right now.
+      const dt = Math.min(f.t - b.t_freeze, b.path[b.path.length - 1][0] - b.t_freeze);
+      const g = this.guessAt(b, dt);
+      this.disc(g, 5, COLORS.guess);
+      // Last sighting.
+      const [lx, ly] = this.px(lastSeen);
+      ctx.strokeStyle = COLORS.text;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      this.label("last seen", [lastSeen[0] - 0.5, lastSeen[1] + 1.1], COLORS.text, fontPx * 0.85, "right");
+      if (!visibleNow) this.line(map.observer, lastSeen, COLORS.lost, 1.5, [4, 4]);
+    }
+
+    // Truth: only exists in this frame after Reveal.
+    if (f.truth) {
+      const hiddenTruth: XY[][] = [];
+      let run: XY[] = [];
+      for (let i = 0; i < f.truth.length; i++) {
+        if (!obs.mask[i]) {
+          if (run.length === 0 && i > 0) run.push(f.truth[i - 1]);
+          run.push(f.truth[i]);
+        } else if (run.length) {
+          run.push(f.truth[i]);
+          hiddenTruth.push(run);
+          run = [];
+        }
+      }
+      if (run.length) hiddenTruth.push(run);
+      for (const r of hiddenTruth) this.polyline(r, COLORS.truth, 3);
+      if (!visibleNow) {
+        const p = f.truth[f.index];
+        const [x, y] = this.px(p);
+        ctx.strokeStyle = COLORS.truth;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, 7, 0, Math.PI * 2);
+        ctx.stroke();
+        this.label("actual", [p[0], p[1] - 1.2], COLORS.truth, fontPx * 0.85, "center");
+      }
+    }
+
+    // Cyclist, only when the camera can see them.
+    if (visibleNow && nowXY) {
+      this.line(map.observer, nowXY, COLORS.sight, 1.5);
+      this.disc(nowXY, 7, COLORS.seen);
+    }
+  }
+
+  guessAt(b: Baseline, dt: number): XY {
+    const last = b.path[0];
+    return [last[1] + b.velocity_xy[0] * dt, last[2] + b.velocity_xy[1] * dt];
+  }
+
+  private shadow(observer: XY, b: { x_min: number; y_min: number; x_max: number; y_max: number }): void {
+    const corners: XY[] = [
+      [b.x_min, b.y_min],
+      [b.x_max, b.y_min],
+      [b.x_max, b.y_max],
+      [b.x_min, b.y_max],
+    ];
+    const angle = (p: XY) => Math.atan2(p[1] - observer[1], p[0] - observer[0]);
+    const sorted = [...corners].sort((a, c) => angle(a) - angle(c));
+    const lo = sorted[0];
+    const hi = sorted[sorted.length - 1];
+    const far = (p: XY): XY => {
+      const dx = p[0] - observer[0];
+      const dy = p[1] - observer[1];
+      const k = 200 / Math.hypot(dx, dy);
+      return [observer[0] + dx * k, observer[1] + dy * k];
+    };
+    const poly = [lo, far(lo), far(hi), hi].map((p) => this.px(p));
+    const ctx = this.ctx;
+    ctx.fillStyle = COLORS.shadow;
+    ctx.beginPath();
+    ctx.moveTo(poly[0][0], poly[0][1]);
+    for (const [x, y] of poly.slice(1)) ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  private disc(p: XY, r: number, color: string): void {
+    const [x, y] = this.px(p);
+    this.ctx.fillStyle = color;
+    this.ctx.beginPath();
+    this.ctx.arc(x, y, r, 0, Math.PI * 2);
+    this.ctx.fill();
+  }
+
+  private line(a: XY, b: XY, color: string, width: number, dash: number[] = []): void {
+    this.polyline([a, b], color, width, dash);
+  }
+
+  private polyline(pts: XY[], color: string, width: number, dash: number[] = []): void {
+    if (pts.length < 2) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = "round";
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    const [x0, y0] = this.px(pts[0]);
+    ctx.moveTo(x0, y0);
+    for (const p of pts.slice(1)) {
+      const [x, y] = this.px(p);
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private label(text: string, at: XY, color: string, size: number, align: CanvasTextAlign): void {
+    const ctx = this.ctx;
+    const [x, y] = this.px(at);
+    ctx.font = `${size}px system-ui, sans-serif`;
+    ctx.textAlign = align;
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  }
+}
