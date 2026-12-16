@@ -39,6 +39,20 @@ Source: the official inD page (levelxdata.com/ind-dataset) and its format guide
 5. Split by location before windowing: two for training, one for calibration, one
    frozen for the final test.
 
+## Running the count
+
+`tracks/ind.py` reads the three CSV files of every recording in a folder, keeps the
+`bicycle` class, resamples by timestamp to 10 Hz and counts eligible tracks per
+location against the pilot bar:
+
+```bash
+python -m tracks.ind --root /path/to/inD/data
+```
+
+It was written against the format guide and tested on a small made-up recording in
+the same layout, not on real inD files yet. Check the column names and the class
+label on the first real recording.
+
 ## Fallback
 
 Argoverse 2 Motion Forecasting has a cyclist category and official tooling. Sample
