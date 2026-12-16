@@ -26,7 +26,9 @@ web/                    draws observed + predictions, fetches truth on Reveal
   timestamp, so predictors can be compared at the same horizon.
 - **`models/`** builds the predictor input: the observed prefix up to the freeze frame
   (the last visible frame before the cyclist is first hidden), the visibility mask and
-  the static map. Nothing else. Baselines live here too.
+  the static map. Nothing else. Three baselines live here: constant velocity, hold
+  last position, and lane-aware, which keeps the fitted speed but follows the bike
+  lane and draws lane-shaped regions instead of circles.
 - **`eval/`** scores predictions: whether the true point falls inside each horizon
   region (coverage), and the region's area. Results are reported per scene and per
   location group. Run `python -m eval.report --scenes web/public/scenes`.

@@ -1,6 +1,8 @@
-"""Reference predictors: constant velocity and hold-last-position."""
+"""Reference predictors: constant velocity, hold-last-position and lane-aware."""
 
 from __future__ import annotations
+
+import math
 
 from sim.geometry import Json
 
@@ -99,4 +101,77 @@ def hold_last(inp: PredictorInput) -> Json:
     }
 
 
-BASELINES = (constant_velocity, hold_last)
+# Lane-aware: how fast the cyclist drifts back to the lane center (seconds).
+LANE_RELAX_S = 1.0
+ELLIPSE_VERTICES = 24
+
+
+def _bike_lane(static_map: Json) -> tuple[float, float, float]:
+    """(y_min, y_max, center_y) of the bike lane. The road runs along +x."""
+    for band in static_map.get("bands", []):
+        if band["name"] == "bike_lane":
+            lo, hi = float(band["y_min"]), float(band["y_max"])
+            center = float(static_map.get("bike_lane_center_y", (lo + hi) / 2))
+            return lo, hi, center
+    raise ValueError("static map has no bike lane")
+
+
+def _ellipse(cx: float, cy: float, ax: float, ay: float) -> list[list[float]]:
+    return [
+        [
+            round(cx + ax * math.cos(2 * math.pi * k / ELLIPSE_VERTICES), 3),
+            round(cy + ay * math.sin(2 * math.pi * k / ELLIPSE_VERTICES), 3),
+        ]
+        for k in range(ELLIPSE_VERTICES)
+    ]
+
+
+def lane_aware(inp: PredictorInput) -> Json:
+    """Follow the bike lane instead of a straight line.
+
+    Speed along the lane comes from the same 1 s fit as constant velocity (never
+    backwards). The cross-lane offset relaxes toward the lane center. Each region
+    is an ellipse: as long along the lane as the constant-velocity circle, but no
+    wider than half the lane on each side, so it hugs the lane instead of spilling
+    into traffic and parking.
+    """
+    cv = constant_velocity(inp)
+    lo, hi, center = _bike_lane(inp.static_local_map)
+    half_width = (hi - lo) / 2
+    last = inp.visible_xy[inp.freeze_index]
+    if last is None:
+        raise ValueError("freeze frame must be visible")
+    x0, y0 = last
+    v_along = max(float(cv["velocity_xy"][0]), 0.0)
+    t_f = inp.t_freeze
+
+    def at(dt: float) -> list[float]:
+        y = center + (y0 - center) * math.exp(-dt / LANE_RELAX_S)
+        return [round(x0 + v_along * dt, 3), round(y, 3)]
+
+    steps = int(round(PATH_SPAN_S / PATH_STEP_S))
+    horizons = []
+    for h in HORIZONS_S:
+        r = round(RADIUS_BASE_M + RADIUS_PER_S_M * h, 3)
+        xy = at(h)
+        horizons.append(
+            {
+                "dt": h,
+                "xy": xy,
+                "radius_m": r,
+                "polygon": _ellipse(xy[0], xy[1], r, min(r, half_width)),
+                "calibrated": False,
+            }
+        )
+    return {
+        "predictor": "lane_aware",
+        "freeze_index": inp.freeze_index,
+        "t_freeze": t_f,
+        "history_s": HISTORY_S,
+        "velocity_xy": [round(v_along, 4), 0.0],
+        "path": [[round(t_f + k * PATH_STEP_S, 1), *at(k * PATH_STEP_S)] for k in range(steps + 1)],
+        "horizons": horizons,
+    }
+
+
+BASELINES = (constant_velocity, hold_last, lane_aware)
