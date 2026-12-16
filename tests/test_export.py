@@ -104,3 +104,17 @@ def test_predictions_carry_every_baseline() -> None:
     files = export_scene(generate(DEFAULT_SEED, "steady"))
     preds = json.loads(files["predictions.json"])["baselines"]
     assert [p["predictor"] for p in preds] == ["constant_velocity", "hold_last", "lane_aware"]
+
+
+def test_exported_regions_are_calibrated_to_ninety_percent() -> None:
+    for scene_dir in sorted(p for p in SCENES_DIR.iterdir() if p.is_dir()):
+        preds = json.loads((scene_dir / "predictions.json").read_text(encoding="utf-8"))
+        for b in preds["baselines"]:
+            for h in b["horizons"]:
+                assert h["calibrated"] is True and h["coverage_target"] == 0.9
+
+
+def test_calibration_seeds_are_not_the_replay_seed() -> None:
+    from sim.export import CALIBRATION_SEEDS, DEFAULT_SEED
+
+    assert DEFAULT_SEED not in CALIBRATION_SEEDS

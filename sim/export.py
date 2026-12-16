@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from functools import lru_cache
 from pathlib import Path
 
 from models.baselines import BASELINES
@@ -25,6 +26,12 @@ from .turning import generate_turning
 
 SCHEMA_VERSION = 1
 DEFAULT_SEED = 7
+# Regions in the exported predictions are sized on other simulated scenes, so the
+# replay shows honest sizes: they hold the cyclist this often on scenes not shown.
+CALIBRATION_COVERAGE = 0.9
+CALIBRATION_SEEDS = range(1000, 1200)
+
+Scales = dict[str, dict[float, float]]
 
 
 def dumps(obj: object) -> str:
@@ -67,12 +74,28 @@ def truth_bundle(scene: Scene) -> Json:
     }
 
 
-def predictions_bundle(observed: Json) -> Json:
+@lru_cache(maxsize=1)
+def calibration_scales() -> Scales:
+    """Per predictor, per horizon scale from `eval.calibrate` on CALIBRATION_SEEDS."""
+    # Imported here: eval.calibrate builds its examples with this module.
+    from eval.calibrate import calibrate, sim_examples
+
+    examples = sim_examples(CALIBRATION_SEEDS)
+    return {f.__name__: calibrate(f, examples, CALIBRATION_COVERAGE) for f in BASELINES}
+
+
+def predictions_bundle(observed: Json, scales: Scales | None = None) -> Json:
+    """Baseline outputs for one scene; regions scaled when `scales` is given."""
+    from eval.calibrate import apply
+
     inp = build_input(observed)
+    preds = [f(inp) for f in BASELINES] if inp is not None else []
+    if scales is not None:
+        preds = [apply(p, scales[p["predictor"]], CALIBRATION_COVERAGE) for p in preds]
     return {
         "schema_version": SCHEMA_VERSION,
         "scene_id": observed["scene_id"],
-        "baselines": [f(inp) for f in BASELINES] if inp is not None else [],
+        "baselines": preds,
     }
 
 
@@ -81,7 +104,7 @@ def export_scene(scene: Scene) -> dict[str, str]:
     observed = observed_bundle(scene, visibility_mask(scene))
     return {
         "observed.json": dumps(observed),
-        "predictions.json": dumps(predictions_bundle(observed)),
+        "predictions.json": dumps(predictions_bundle(observed, calibration_scales())),
         "truth.json": dumps(truth_bundle(scene)),
     }
 
