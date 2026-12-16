@@ -38,19 +38,26 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: ${{ hashFiles('web/package-lock.json') != '' }}
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+      - name: Skip when there is no viewer yet
+        if: ${{ hashFiles('web/package-lock.json') == '' }}
+        working-directory: .
+        run: echo "No web/package-lock.json yet"
       - uses: actions/setup-node@v4
+        if: ${{ hashFiles('web/package-lock.json') != '' }}
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+        if: ${{ hashFiles('web/package-lock.json') != '' }}
       - name: Type check
+        if: ${{ hashFiles('web/package-lock.json') != '' }}
         run: npm run typecheck
       - name: Build
+        if: ${{ hashFiles('web/package-lock.json') != '' }}
         run: npm run build
