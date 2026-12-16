@@ -1,0 +1,58 @@
+# Architecture
+
+BlindSpot asks one question: when a cyclist goes behind a parked van, where will they
+be when they come back into view? The repo answers it with a replay you can watch in a
+browser, and every number in that replay comes from Python.
+
+## Data flow
+
+```
+sim/ (seeded scene, line of sight)
+  -> observed.json      what the observer saw, nulls while hidden
+  -> truth.json         full path and maneuver, for scoring and Reveal only
+models/ (reads observed.json only)
+  -> predictions.json   tracker path and horizon regions
+eval/                   scores predictions against truth.json
+web/                    draws observed + predictions, fetches truth on Reveal
+```
+
+## Parts
+
+- **`sim/`** generates a 10 s scene at 10 Hz in meters. One `random.Random(seed)` draws
+  every parameter in a fixed order, so the same seed gives the same bytes. Occlusion is
+  a straight line of sight from a fixed observer to the cyclist, tested against the van
+  rectangle.
+- **`models/`** builds the predictor input: the observed prefix up to the freeze frame
+  (the last visible frame before the cyclist is first hidden), the visibility mask and
+  the static map. Nothing else. Baselines live here too.
+- **`eval/`** (milestone 2) scores predictions: coverage of the true point inside each
+  horizon region, and region area.
+- **`web/`** is a Vite + TypeScript canvas viewer. It never computes a prediction. It
+  plays the observed frames, freezes, draws the tracker path and regions, and asks for
+  `truth.json` only when Reveal is pressed.
+
+## Scene bundle
+
+`observed.json` carries `schema_version`, `scene_id`, `source`, `location_group`,
+`track_id`, `clock_hz`, `units`, `static_local_map` and an `observation` block with
+`timestamps`, `visible_xy_or_null` and `mask`. `truth.json` carries an `evaluation`
+block with `truth_xy`, the maneuver and the seed. `predictions.json` carries each
+predictor's output. Bundles are written as canonical JSON (sorted keys, compact
+separators, trailing newline), so a byte comparison is a real equality test.
+
+## Guarantees the tests hold
+
+- Same seed, same bytes.
+- No blocker, no occlusion.
+- Changing hidden truth (or the maneuver after the freeze) leaves the predictor input
+  and the predictions byte-identical.
+- The maneuver name appears only in truth files.
+
+## Real data
+
+Real cyclist tracks come from inD once access is granted (see `data-audit-ind.md`),
+with Argoverse 2 as the fallback. Splits are made by location before windowing.
+
+## Decisions
+
+See `docs/adr/`.
