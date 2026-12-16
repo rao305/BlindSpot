@@ -40,13 +40,16 @@ cd web && npm ci && npm run dev                # open the printed local URL
 ```
 
 Pick a scene, press Play. The view freezes when the cyclist is hidden and shows each
-predictor's tracker line and regions side by side. Reveal loads the true path. Keys:
+predictor's tracker line and regions side by side. Each region is sized to hold the
+cyclist 90% of the time on 1,000 other simulated scenes (`python -m eval.calibrate`),
+so a predictor that needs a bigger region to be right shows it. Reveal loads the true path. Keys:
 Space plays or pauses, R reveals, arrow keys step one frame.
 
 Four scenes are a cyclist behind a parked van. The fifth is the demo, our own version
 of the preprint's Figure 1: a car overtakes the cyclist and turns right across the bike
 lane, hiding them from a camera in an oncoming car. Hidden behind it, the cyclist brakes
-for the car. Every baseline sends them straight on, through the car; Reveal shows the
+for the car. Constant velocity and lane-aware send them straight on, through the car;
+hold-last only covers the stop by drawing a circle about 19 m across. Reveal shows the
 stop. The scene list is sorted by id so it does not hint which scene is which; the
 demo is `#sim-0b26d438` with the default seed.
 
