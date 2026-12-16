@@ -21,7 +21,9 @@ web/                    draws observed + predictions, fetches truth on Reveal
 - **`sim/`** generates a 10 s scene at 10 Hz in meters. One `random.Random(seed)` draws
   every parameter in a fixed order, so the same seed gives the same bytes. Occlusion is
   a straight line of sight from a fixed observer to the cyclist, tested against the van
-  rectangle.
+  rectangle. `sim/gaps.py` adds controlled gaps: the cyclist is hidden for a fixed
+  0.5, 1 or 2 s after the freeze frame (or not at all, as a control), measured by
+  timestamp, so predictors can be compared at the same horizon.
 - **`models/`** builds the predictor input: the observed prefix up to the freeze frame
   (the last visible frame before the cyclist is first hidden), the visibility mask and
   the static map. Nothing else. Baselines live here too.
