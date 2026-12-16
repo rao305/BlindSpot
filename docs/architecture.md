@@ -27,6 +27,10 @@ web/                    draws observed + predictions, fetches truth on Reveal
 - **`models/`** builds the predictor input: the observed prefix up to the freeze frame
   (the last visible frame before the cyclist is first hidden), the visibility mask and
   the static map. Nothing else. Baselines live here too.
+- **`tracks/`** prepares real tracks: it cuts each track into windows (2 s of history,
+  4 s of future, never across a gap in the timestamps) and assigns whole locations to
+  train, calibration and test before any window is cut (ADR 0003). A check fails the
+  split if any location or track lands in two splits.
 - **`eval/`** scores predictions: whether the true point falls inside each horizon
   region (coverage), and the region's area. Results are reported per scene and per
   location group. Run `python -m eval.report --scenes web/public/scenes`.
