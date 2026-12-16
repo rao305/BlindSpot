@@ -98,3 +98,9 @@ def test_index_is_sorted_and_has_no_titles() -> None:
     ids = [s["scene_id"] for s in index["scenes"]]
     assert ids == sorted(ids) and len(ids) == len(MANEUVERS)
     assert all(set(s) == {"scene_id", "label"} for s in index["scenes"])
+
+
+def test_predictions_carry_both_baselines() -> None:
+    files = export_scene(generate(DEFAULT_SEED, "steady"))
+    preds = json.loads(files["predictions.json"])["baselines"]
+    assert [p["predictor"] for p in preds] == ["constant_velocity", "hold_last"]

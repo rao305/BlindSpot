@@ -4,8 +4,7 @@ import type { Baseline, Observed, Predictions, SceneIndex, Truth, XY } from "./t
 const BASE = `${import.meta.env.BASE_URL}scenes/`;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const canvas = $<HTMLCanvasElement>("canvas");
-const stage = $<HTMLDivElement>("stage");
+const panesEl = $<HTMLDivElement>("panes");
 const select = $<HTMLSelectElement>("scene-select");
 const playBtn = $<HTMLButtonElement>("play");
 const stepBack = $<HTMLButtonElement>("step-back");
@@ -16,11 +15,24 @@ const statusEl = $<HTMLParagraphElement>("status");
 const revealBtn = $<HTMLButtonElement>("reveal");
 const sourceLabel = $<HTMLSpanElement>("source-label");
 
-const renderer = new Renderer(canvas);
+// One pane per predictor, all driven by the same clock.
+const PREDICTORS: Record<string, { title: string; color: string }> = {
+  constant_velocity: { title: "Constant velocity", color: "#ffd54f" },
+  hold_last: { title: "Hold last position", color: "#ce93d8" },
+};
+
+interface Pane {
+  el: HTMLElement;
+  renderer: Renderer;
+  note: HTMLSpanElement;
+  baseline: Baseline;
+}
+
+let panes: Pane[] = [];
 
 interface Loaded {
   observed: Observed;
-  baseline: Baseline | null;
+  baselines: Baseline[];
 }
 
 let scene: Loaded | null = null;
@@ -52,35 +64,40 @@ function updateStatus(): void {
   if (!scene) return;
   const i = frameIndex();
   const obs = scene.observed.observation;
-  const b = scene.baseline;
+  const b = scene.baselines[0] ?? null;
   let text: string;
   if (obs.mask[i]) {
     text = b && i > b.freeze_index ? "Back in view of the camera." : "The camera can see the cyclist.";
   } else if (b && i > b.freeze_index) {
     const hidden = (t - b.t_freeze).toFixed(1);
-    text = `Hidden behind the van for ${hidden} s. Yellow is the constant-velocity guess.`;
+    text = `Hidden behind the van for ${hidden} s. Each pane shows one predictor's guess.`;
   } else {
     text = "The camera cannot see the cyclist.";
   }
-  if (revealed && truth && b && i > b.freeze_index) {
-    const dt = Math.min(t - b.t_freeze, b.path[b.path.length - 1][0] - b.t_freeze);
-    const g = renderer.guessAt(b, dt);
-    const a = truth[i];
-    const err = Math.hypot(g[0] - a[0], g[1] - a[1]);
-    text += ` Guess is ${err.toFixed(1)} m from the actual position.`;
+  for (const p of panes) {
+    const pb = p.baseline;
+    if (revealed && truth && i > pb.freeze_index) {
+      const g = p.renderer.guessAt(pb, t - pb.t_freeze);
+      const a = truth[i];
+      p.note.textContent = `${Math.hypot(g[0] - a[0], g[1] - a[1]).toFixed(1)} m off`;
+    } else {
+      p.note.textContent = "";
+    }
   }
   statusEl.textContent = text;
 }
 
 function render(): void {
   if (!scene) return;
-  renderer.draw({
-    t,
-    index: frameIndex(),
-    observed: scene.observed,
-    baseline: scene.baseline,
-    truth: revealed ? truth : null,
-  });
+  for (const p of panes) {
+    p.renderer.draw({
+      t,
+      index: frameIndex(),
+      observed: scene.observed,
+      baseline: p.baseline,
+      truth: revealed ? truth : null,
+    });
+  }
   clock.textContent = `${t.toFixed(1)} s`;
   scrub.value = String(Math.round(t * 10));
   updateStatus();
@@ -154,7 +171,8 @@ async function loadScene(id: string): Promise<void> {
     getJson<Predictions>(`${id}/predictions.json`),
   ]);
   if (token !== loadToken) return;
-  scene = { observed, baseline: preds.baselines[0] ?? null };
+  scene = { observed, baselines: preds.baselines };
+  buildPanes(preds.baselines);
   sourceLabel.textContent = observed.label;
   scrub.max = String(Math.round(duration() * 10));
   select.value = id;
@@ -162,8 +180,29 @@ async function loadScene(id: string): Promise<void> {
   setTime(0);
 }
 
+function buildPanes(baselines: Baseline[]): void {
+  panesEl.replaceChildren();
+  panes = baselines.map((baseline) => {
+    const info = PREDICTORS[baseline.predictor] ?? { title: baseline.predictor, color: "#ffd54f" };
+    const el = document.createElement("figure");
+    el.className = "pane";
+    el.style.setProperty("--pane-color", info.color);
+    const cap = document.createElement("figcaption");
+    const name = document.createElement("b");
+    name.textContent = info.title;
+    const note = document.createElement("span");
+    cap.append(name, note);
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-label", `${info.title} prediction`);
+    el.append(cap, canvas);
+    panesEl.append(el);
+    return { el, renderer: new Renderer(canvas, info.color), note, baseline };
+  });
+  resize();
+}
+
 function resize(): void {
-  renderer.resize(stage.clientWidth);
+  for (const p of panes) p.renderer.resize(p.el.clientWidth);
   render();
 }
 
@@ -212,7 +251,7 @@ window.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight") stepFwd.click();
   else if (e.key.toLowerCase() === "r") void reveal();
 });
-new ResizeObserver(resize).observe(stage);
+new ResizeObserver(resize).observe(panesEl);
 
 init().catch((err) => {
   statusEl.textContent = `Could not load scenes: ${err instanceof Error ? err.message : String(err)}`;
