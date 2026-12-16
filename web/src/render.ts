@@ -1,4 +1,4 @@
-import type { Baseline, Observed, XY } from "./types";
+import type { Baseline, Observed, StaticMap, XY } from "./types";
 
 interface View {
   xMin: number;
@@ -11,6 +11,8 @@ interface View {
 // (phones) crops to the van and the occlusion window so everything stays legible.
 const WIDE: View = { xMin: -4, xMax: 44, yMin: -8, yMax: 9 };
 const NARROW: View = { xMin: -1, xMax: 33, yMin: -7.6, yMax: 6 };
+// Scenes with a side street (the turning car) crop around the turn and the camera.
+const NARROW_TURN: View = { xMin: 8, xMax: 40, yMin: -7, yMax: 9 };
 const NARROW_BELOW_PX = 600;
 
 const COLORS = {
@@ -21,6 +23,8 @@ const COLORS = {
   travel_lane: "#24282d",
   marking: "#d7dde3",
   van: "#cfd8dc",
+  car: "#90a4ae",
+  side_street: "#24282d",
   shadow: "rgba(0, 0, 0, 0.35)",
   seen: "#4fc3f7",
   sight: "rgba(129, 199, 132, 0.8)",
@@ -49,6 +53,7 @@ export class Renderer {
   constructor(
     private canvas: HTMLCanvasElement,
     private guessColor: string = COLORS.guess,
+    private map: StaticMap | null = null,
   ) {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D is not available");
@@ -58,7 +63,8 @@ export class Renderer {
   resize(widthCss: number): void {
     const dpr = window.devicePixelRatio || 1;
     this.widthCss = widthCss;
-    this.view = widthCss < NARROW_BELOW_PX ? NARROW : WIDE;
+    const narrow = this.map?.areas?.length ? NARROW_TURN : NARROW;
+    this.view = widthCss < NARROW_BELOW_PX ? narrow : WIDE;
     const aspect = (this.view.xMax - this.view.xMin) / (this.view.yMax - this.view.yMin);
     this.heightCss = Math.round(widthCss / aspect);
     this.canvas.style.height = `${this.heightCss}px`;
@@ -93,10 +99,17 @@ export class Renderer {
     }
     this.line([VIEW.xMin, 1.5], [VIEW.xMax, 1.5], COLORS.marking, 1.5);
     this.line([VIEW.xMin, 5.0], [VIEW.xMax, 5.0], COLORS.marking, 1.5, [10, 10]);
+    // Side streets cut across the parking lane and sidewalk.
+    for (const a of map.areas ?? []) {
+      ctx.fillStyle = COLORS[a.name as keyof typeof COLORS] ?? COLORS.travel_lane;
+      const [x0, y0] = this.px([a.x_min, a.y_max]);
+      const [x1, y1] = this.px([a.x_max, a.y_min]);
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
     this.label("bike lane", [VIEW.xMin + 0.5, -0.6], COLORS.muted, fontPx * 0.85, "left");
 
     // Region the van hides from the camera, then the van itself.
-    for (const b of map.blockers) this.shadow(map.observer, b);
+    for (const b of map.blockers) this.shadow(map.observer, rectCorners(b));
     for (const b of map.blockers) {
       ctx.fillStyle = COLORS.van;
       const [x0, y0] = this.px([b.x_min, b.y_max]);
@@ -105,13 +118,38 @@ export class Renderer {
       this.label("VAN", [(b.x_min + b.x_max) / 2, (b.y_min + b.y_max) / 2 - 0.35], "#263238", fontPx, "center");
     }
 
+    // Moving blockers where they are now: the region each hides, then the shape.
+    for (const m of obs.moving_blockers ?? []) {
+      const poly = m.polygons[f.index];
+      if (!poly) continue;
+      this.shadow(map.observer, poly);
+      ctx.fillStyle = COLORS.car;
+      ctx.beginPath();
+      poly.forEach((p, i) => {
+        const [x, y] = this.px(p);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.fill();
+      // No text on the car: it moves under the prediction labels and would collide.
+    }
+
     // Camera.
     const [cx, cy] = this.px(map.observer);
     ctx.fillStyle = COLORS.text;
     ctx.beginPath();
     ctx.arc(cx, cy, 6, 0, Math.PI * 2);
     ctx.fill();
-    this.label("camera", [map.observer[0] + 0.9, map.observer[1]], COLORS.text, fontPx, "left");
+    // Label on the side with room, so a camera near the right edge stays readable.
+    const roomRight = VIEW.xMax - map.observer[0] > 6;
+    this.label(
+      "camera",
+      [map.observer[0] + (roomRight ? 0.9 : -0.9), map.observer[1]],
+      COLORS.text,
+      fontPx,
+      roomRight ? "left" : "right",
+    );
 
     const visibleNow = obs.mask[f.index];
     const nowXY = obs.visible_xy_or_null[f.index];
@@ -235,14 +273,14 @@ export class Renderer {
     return [last[1], last[2]];
   }
 
-  private shadow(observer: XY, b: { x_min: number; y_min: number; x_max: number; y_max: number }): void {
-    const corners: XY[] = [
-      [b.x_min, b.y_min],
-      [b.x_max, b.y_min],
-      [b.x_max, b.y_max],
-      [b.x_min, b.y_max],
-    ];
-    const angle = (p: XY) => Math.atan2(p[1] - observer[1], p[0] - observer[0]);
+  /** Darken what a convex shape hides from the observer. */
+  private shadow(observer: XY, corners: XY[]): void {
+    // Angles measured from the direction to the shape's center, so they never wrap.
+    const cx = corners.reduce((s, p) => s + p[0], 0) / corners.length;
+    const cy = corners.reduce((s, p) => s + p[1], 0) / corners.length;
+    const base = Math.atan2(cy - observer[1], cx - observer[0]);
+    const wrap = (a: number) => Math.atan2(Math.sin(a - base), Math.cos(a - base));
+    const angle = (p: XY) => wrap(Math.atan2(p[1] - observer[1], p[0] - observer[0]));
     const sorted = [...corners].sort((a, c) => angle(a) - angle(c));
     const lo = sorted[0];
     const hi = sorted[sorted.length - 1];
@@ -302,4 +340,13 @@ export class Renderer {
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
   }
+}
+
+function rectCorners(b: { x_min: number; y_min: number; x_max: number; y_max: number }): XY[] {
+  return [
+    [b.x_min, b.y_min],
+    [b.x_max, b.y_min],
+    [b.x_max, b.y_max],
+    [b.x_min, b.y_max],
+  ];
 }

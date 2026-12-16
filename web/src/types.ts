@@ -16,12 +16,28 @@ export interface Blocker {
   y_max: number;
 }
 
+/** A drawn area, such as a side street. Not used for line of sight. */
+export interface Area {
+  name: string;
+  x_min: number;
+  y_min: number;
+  x_max: number;
+  y_max: number;
+}
+
+/** Something that blocks the view and moves: one polygon per 10 Hz frame. */
+export interface MovingBlocker {
+  kind: string;
+  polygons: XY[][];
+}
+
 export interface StaticMap {
   road_x: [number, number];
   bands: Band[];
   blockers: Blocker[];
   observer: XY;
   bike_lane_center_y: number;
+  areas?: Area[];
 }
 
 /** What a predictor may see. Never contains truth. */
@@ -39,6 +55,7 @@ export interface Observed {
     timestamps: number[];
     visible_xy_or_null: (XY | null)[];
     mask: boolean[];
+    moving_blockers?: MovingBlocker[];
   };
 }
 

@@ -96,7 +96,7 @@ def test_maneuver_label_only_appears_in_truth_files() -> None:
 def test_index_is_sorted_and_has_no_titles() -> None:
     index = json.loads(export_all(DEFAULT_SEED)["index.json"])
     ids = [s["scene_id"] for s in index["scenes"]]
-    assert ids == sorted(ids) and len(ids) == len(MANEUVERS)
+    assert ids == sorted(ids) and len(ids) == len(MANEUVERS) + 1  # plus the turning-car demo
     assert all(set(s) == {"scene_id", "label"} for s in index["scenes"])
 
 

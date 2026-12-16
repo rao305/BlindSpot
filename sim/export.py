@@ -21,6 +21,7 @@ from models.inputs import build_input
 
 from .geometry import Json
 from .scene import CLOCK_HZ, MANEUVERS, Scene, generate, visibility_mask
+from .turning import generate_turning
 
 SCHEMA_VERSION = 1
 DEFAULT_SEED = 7
@@ -89,8 +90,8 @@ def export_all(seed: int = DEFAULT_SEED) -> dict[str, str]:
     """Relative path -> contents for the full scene set plus an index."""
     files: dict[str, str] = {}
     index: list[dict[str, str]] = []
-    for maneuver in MANEUVERS:
-        scene = generate(seed, maneuver)
+    scenes = [generate(seed, m) for m in MANEUVERS] + [generate_turning(seed)]
+    for scene in scenes:
         for name, text in export_scene(scene).items():
             files[f"{scene.scene_id}/{name}"] = text
         index.append({"scene_id": scene.scene_id, "label": "simulated"})
