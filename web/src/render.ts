@@ -146,16 +146,27 @@ export class Renderer {
         ctx.globalAlpha = 0.7;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(hx, hy, h.radius_m * this.scale, 0, Math.PI * 2);
+        if (h.polygon && h.polygon.length > 2) {
+          h.polygon.forEach((p, i) => {
+            const [qx, qy] = this.px(p);
+            if (i === 0) ctx.moveTo(qx, qy);
+            else ctx.lineTo(qx, qy);
+          });
+          ctx.closePath();
+        } else {
+          ctx.arc(hx, hy, h.radius_m * this.scale, 0, Math.PI * 2);
+        }
         ctx.stroke();
         ctx.globalAlpha = 1;
+        // How far the region reaches above its center, for placing the label.
+        const reach = h.polygon ? Math.max(...h.polygon.map((p) => p[1])) - h.xy[1] : h.radius_m;
         if (concentric && h !== outer) continue;
         const text = concentric ? b.horizons.map((k) => `+${k.dt}`).join(" / ") + "s" : `+${h.dt}s`;
         if (concentric) {
           // Up and to the right, clear of the "last seen" label on the left.
           this.label(text, [h.xy[0] + h.radius_m + 0.2, h.xy[1] + 1.0], this.guessColor, fontPx * 0.85, "left");
         } else {
-          this.label(text, [h.xy[0], h.xy[1] + h.radius_m + 0.35], this.guessColor, fontPx * 0.85, "center");
+          this.label(text, [h.xy[0], h.xy[1] + reach + 0.35], this.guessColor, fontPx * 0.85, "center");
         }
       }
       // Where the guess says the cyclist is right now.

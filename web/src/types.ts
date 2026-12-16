@@ -46,6 +46,8 @@ export interface Horizon {
   dt: number;
   xy: XY;
   radius_m: number;
+  /** When present, the region is this polygon instead of the circle. */
+  polygon?: XY[];
   calibrated: boolean;
 }
 

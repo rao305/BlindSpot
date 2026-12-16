@@ -7,6 +7,7 @@
   --accent: #4fc3f7;
   --guess: #ffd54f;
   --hold: #ce93d8;
+  --lane: #4dd0e1;
   --truth: #ff7043;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -58,5 +59,6 @@ canvas { display: block; width: 100%; touch-action: manipulation; }
 .dash { width: 18px; border-top: 3px dashed; }
 .dash.guess { border-color: var(--guess); }
 .dash.hold { border-color: var(--hold); }
+.dash.lane { border-color: var(--lane); }
 .dash.truth { border-color: var(--truth); border-top-style: solid; }
 .note { color: var(--muted); font-size: 0.8rem; margin: 6px 0 16px; }
