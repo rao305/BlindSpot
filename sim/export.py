@@ -3,7 +3,7 @@
 Each scene gets three files:
   observed.json     what a predictor may see: timestamps, visible positions or
                     null, the visibility mask and the static map. No truth.
-  predictions.json  baseline output, computed from observed.json alone.
+  predictions.json  baseline outputs, computed from observed.json alone.
   truth.json        the evaluation section: full ground-truth track and the
                     maneuver label. The viewer fetches it only on Reveal.
 
@@ -16,7 +16,7 @@ import argparse
 import json
 from pathlib import Path
 
-from models.baselines import constant_velocity
+from models.baselines import BASELINES
 from models.inputs import build_input
 
 from .geometry import Json
@@ -69,7 +69,7 @@ def predictions_bundle(observed: Json) -> Json:
     return {
         "schema_version": SCHEMA_VERSION,
         "scene_id": observed["scene_id"],
-        "baselines": [constant_velocity(inp)] if inp is not None else [],
+        "baselines": [f(inp) for f in BASELINES] if inp is not None else [],
     }
 
 

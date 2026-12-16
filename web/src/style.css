@@ -6,6 +6,7 @@
   --muted: #9aa4b1;
   --accent: #4fc3f7;
   --guess: #ffd54f;
+  --hold: #ce93d8;
   --truth: #ff7043;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -24,7 +25,13 @@ select {
   background: var(--panel); color: var(--text); border: 1px solid #2b323b;
   border-radius: 8px; padding: 6px 8px; min-height: 40px;
 }
-.stage { width: 100%; background: var(--panel); border-radius: 10px; overflow: hidden; }
+.panes { display: grid; gap: 8px; }
+.pane { margin: 0; background: var(--panel); border-radius: 10px; overflow: hidden; }
+.pane figcaption {
+  display: flex; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; font-size: 0.85rem; color: var(--muted);
+}
+.pane figcaption b { color: var(--pane-color, var(--text)); font-weight: 600; }
 canvas { display: block; width: 100%; touch-action: manipulation; }
 .status { min-height: 2.6em; margin: 8px 0; font-size: 1rem; }
 .controls { display: flex; align-items: center; gap: 8px; }
@@ -50,5 +57,6 @@ canvas { display: block; width: 100%; touch-action: manipulation; }
 .ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--text); }
 .dash { width: 18px; border-top: 3px dashed; }
 .dash.guess { border-color: var(--guess); }
+.dash.hold { border-color: var(--hold); }
 .dash.truth { border-color: var(--truth); border-top-style: solid; }
 .note { color: var(--muted); font-size: 0.8rem; margin: 6px 0 16px; }

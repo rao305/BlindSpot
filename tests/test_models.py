@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from models.baselines import HORIZONS_S, constant_velocity
+from models.baselines import HORIZONS_S, constant_velocity, hold_last
 from models.inputs import build_input, freeze_index
 from sim.geometry import Json
 from sim.scene import MANEUVERS, generate, visibility_mask
@@ -117,3 +117,16 @@ def test_constant_velocity_extrapolates_straight_line_exactly() -> None:
     assert radii == sorted(radii)
     assert pred["path"][0][0] == t_f
     assert len(pred["path"]) == 41
+
+
+def test_hold_last_stays_at_last_sighting() -> None:
+    inp = build_input(observed_from_sim(7, "steady"))
+    assert inp is not None
+    pred = hold_last(inp)
+    last = list(inp.visible_xy[inp.freeze_index] or ())
+    assert pred["predictor"] == "hold_last"
+    assert all(row[1:] == last for row in pred["path"])
+    assert all(h["xy"] == last for h in pred["horizons"])
+    cv = constant_velocity(inp)
+    assert [h["radius_m"] for h in pred["horizons"]] == [h["radius_m"] for h in cv["horizons"]]
+    assert [r[0] for r in pred["path"]] == [r[0] for r in cv["path"]]

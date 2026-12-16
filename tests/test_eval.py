@@ -97,5 +97,7 @@ def test_aggregate_groups_by_location() -> None:
 
 def test_report_runs_on_committed_scenes() -> None:
     rows = score_dir(SCENES)
-    assert len(rows) == 4 * 3
+    # 4 scenes x 2 predictors x 3 horizons.
+    assert len(rows) == 4 * 2 * 3
+    assert {r.predictor for r in rows} == {"constant_velocity", "hold_last"}
     assert "coverage" in format_table(rows)

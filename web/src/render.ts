@@ -46,7 +46,10 @@ export class Renderer {
   private widthCss = 0;
   private heightCss = 0;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private guessColor: string = COLORS.guess,
+  ) {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D is not available");
     this.ctx = ctx;
@@ -128,26 +131,37 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
 
-    // Constant-velocity guess, drawn from the moment sight is lost.
+    // The predictor's guess, drawn from the moment sight is lost.
     if (b && hiddenSince !== null) {
       const lastSeen = obs.visible_xy_or_null[b.freeze_index] as XY;
       const pts = b.path.map((r) => [r[1], r[2]] as XY);
-      this.polyline(pts, COLORS.guess, 2, [6, 6]);
+      this.polyline(pts, this.guessColor, 2, [6, 6]);
+      // Regions that share a center (hold last position) get one label, not three stacked.
+      const c0 = b.horizons[0]?.xy;
+      const concentric = b.horizons.every((h) => c0 && h.xy[0] === c0[0] && h.xy[1] === c0[1]);
+      const outer = b.horizons[b.horizons.length - 1];
       for (const h of b.horizons) {
         const [hx, hy] = this.px(h.xy);
-        ctx.strokeStyle = COLORS.guess;
+        ctx.strokeStyle = this.guessColor;
         ctx.globalAlpha = 0.7;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(hx, hy, h.radius_m * this.scale, 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = 1;
-        this.label(`+${h.dt}s`, [h.xy[0], h.xy[1] + h.radius_m + 0.35], COLORS.guess, fontPx * 0.85, "center");
+        if (concentric && h !== outer) continue;
+        const text = concentric ? b.horizons.map((k) => `+${k.dt}`).join(" / ") + "s" : `+${h.dt}s`;
+        if (concentric) {
+          // Up and to the right, clear of the "last seen" label on the left.
+          this.label(text, [h.xy[0] + h.radius_m + 0.2, h.xy[1] + 1.0], this.guessColor, fontPx * 0.85, "left");
+        } else {
+          this.label(text, [h.xy[0], h.xy[1] + h.radius_m + 0.35], this.guessColor, fontPx * 0.85, "center");
+        }
       }
       // Where the guess says the cyclist is right now.
       const dt = Math.min(f.t - b.t_freeze, b.path[b.path.length - 1][0] - b.t_freeze);
       const g = this.guessAt(b, dt);
-      this.disc(g, 5, COLORS.guess);
+      this.disc(g, 5, this.guessColor);
       // Last sighting.
       const [lx, ly] = this.px(lastSeen);
       ctx.strokeStyle = COLORS.text;
@@ -194,9 +208,20 @@ export class Renderer {
     }
   }
 
+  /** Position on the predicted path dt seconds after the freeze, linearly interpolated. */
   guessAt(b: Baseline, dt: number): XY {
-    const last = b.path[0];
-    return [last[1] + b.velocity_xy[0] * dt, last[2] + b.velocity_xy[1] * dt];
+    const t = b.t_freeze + Math.max(0, dt);
+    const path = b.path;
+    for (let k = 1; k < path.length; k++) {
+      if (path[k][0] >= t) {
+        const [t0, x0, y0] = path[k - 1];
+        const [t1, x1, y1] = path[k];
+        const u = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
+        return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u];
+      }
+    }
+    const last = path[path.length - 1];
+    return [last[1], last[2]];
   }
 
   private shadow(observer: XY, b: { x_min: number; y_min: number; x_max: number; y_max: number }): void {

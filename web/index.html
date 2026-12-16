@@ -18,9 +18,7 @@
         <select id="scene-select"></select>
       </div>
 
-      <div id="stage" class="stage">
-        <canvas id="canvas" aria-label="Top-down replay of a cyclist passing a parked van"></canvas>
-      </div>
+      <div id="panes" class="panes" aria-label="Top-down replay of a cyclist passing a parked van, one pane per predictor"></div>
 
       <p id="status" class="status" aria-live="polite">Loading…</p>
 
@@ -38,10 +36,11 @@
         <li><i class="dot seen"></i>seen by camera</li>
         <li><i class="ring"></i>last seen</li>
         <li><i class="dash guess"></i>constant-velocity guess</li>
+        <li><i class="dash hold"></i>hold-last-position guess</li>
         <li><i class="dash truth"></i>actual path (after reveal)</li>
       </ul>
       <p class="note">
-        Circles at +0.5, +1 and +2 s are placeholder sizes, not calibrated yet.
+        Both panes share one clock. Circles at +0.5, +1 and +2 s are placeholder sizes, not calibrated yet.
         Offline forecasting demo only; no road-safety claim.
       </p>
     </main>

@@ -1,4 +1,4 @@
-"""Reference predictors. Session 1 has constant velocity only."""
+"""Reference predictors: constant velocity and hold-last-position."""
 
 from __future__ import annotations
 
@@ -66,3 +66,37 @@ def constant_velocity(inp: PredictorInput) -> Json:
             for h in HORIZONS_S
         ],
     }
+
+
+def hold_last(inp: PredictorInput) -> Json:
+    """Assume the cyclist stays where they were last seen.
+
+    A cheap sanity check: it should win on stops and lose everywhere else. Regions
+    use the same placeholder radii as constant velocity so areas are comparable.
+    """
+    last = inp.visible_xy[inp.freeze_index]
+    if last is None:
+        raise ValueError("freeze frame must be visible")
+    xy = [round(last[0], 3), round(last[1], 3)]
+    t_f = inp.t_freeze
+    steps = int(round(PATH_SPAN_S / PATH_STEP_S))
+    return {
+        "predictor": "hold_last",
+        "freeze_index": inp.freeze_index,
+        "t_freeze": t_f,
+        "history_s": 0.0,
+        "velocity_xy": [0.0, 0.0],
+        "path": [[round(t_f + k * PATH_STEP_S, 1), *xy] for k in range(steps + 1)],
+        "horizons": [
+            {
+                "dt": h,
+                "xy": list(xy),
+                "radius_m": round(RADIUS_BASE_M + RADIUS_PER_S_M * h, 3),
+                "calibrated": False,
+            }
+            for h in HORIZONS_S
+        ],
+    }
+
+
+BASELINES = (constant_velocity, hold_last)
