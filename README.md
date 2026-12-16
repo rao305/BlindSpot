@@ -31,3 +31,14 @@ fetches only when Reveal is pressed.
 - **v1.0 Model and demo:** a learned forecaster judged against the lane-aware baseline at matched coverage, plus the demo cut.
 
 Progress is tracked in the GitHub milestones and issues.
+
+## Checks
+
+CI runs on every PR and on pushes to main: `ruff check`, `ruff format --check`,
+`mypy` (strict) on the Python packages, `pytest`, and for the viewer `tsc --noEmit`
+plus `vite build`. Run the same locally with:
+
+```bash
+python -m pip install pytest ruff mypy
+ruff check . && ruff format --check . && mypy sim models && python -m pytest -q
+```
