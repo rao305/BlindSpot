@@ -173,7 +173,7 @@ async function loadScene(id: string): Promise<void> {
   ]);
   if (token !== loadToken) return;
   scene = { observed, baselines: preds.baselines };
-  buildPanes(preds.baselines);
+  buildPanes(preds.baselines, observed);
   sourceLabel.textContent = observed.label;
   scrub.max = String(Math.round(duration() * 10));
   select.value = id;
@@ -181,7 +181,7 @@ async function loadScene(id: string): Promise<void> {
   setTime(0);
 }
 
-function buildPanes(baselines: Baseline[]): void {
+function buildPanes(baselines: Baseline[], observed: Observed): void {
   panesEl.replaceChildren();
   panes = baselines.map((baseline) => {
     const info = PREDICTORS[baseline.predictor] ?? { title: baseline.predictor, color: "#ffd54f" };
@@ -197,7 +197,7 @@ function buildPanes(baselines: Baseline[]): void {
     canvas.setAttribute("aria-label", `${info.title} prediction`);
     el.append(cap, canvas);
     panesEl.append(el);
-    return { el, renderer: new Renderer(canvas, info.color), note, baseline };
+    return { el, renderer: new Renderer(canvas, info.color, observed.static_local_map), note, baseline };
   });
   resize();
 }

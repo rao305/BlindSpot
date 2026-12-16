@@ -97,14 +97,19 @@ def test_aggregate_groups_by_location() -> None:
 
 def test_report_runs_on_committed_scenes() -> None:
     rows = score_dir(SCENES)
-    # 4 scenes x 3 predictors x 3 horizons.
-    assert len(rows) == 4 * 3 * 3
+    # 5 scenes (4 straight-road, 1 turning car) x 3 predictors x 3 horizons.
+    assert len(rows) == 5 * 3 * 3
+    assert {r.location_group for r in rows} == {"sim_straight_road_v1", "sim_turning_car_v1"}
     assert {r.predictor for r in rows} == {"constant_velocity", "hold_last", "lane_aware"}
     assert "coverage" in format_table(rows)
 
 
 def test_lane_aware_draws_smaller_regions_without_losing_coverage() -> None:
-    agg = {(a["predictor"], a["dt"]): a for a in aggregate(score_dir(SCENES))}
+    agg = {
+        (a["predictor"], a["dt"]): a
+        for a in aggregate(score_dir(SCENES))
+        if a["location_group"] == "sim_straight_road_v1"
+    }
     for dt in (1.0, 2.0):
         cv, lane = agg[("constant_velocity", dt)], agg[("lane_aware", dt)]
         assert lane["mean_area_m2"] < cv["mean_area_m2"]
