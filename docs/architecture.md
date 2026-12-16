@@ -27,8 +27,9 @@ web/                    draws observed + predictions, fetches truth on Reveal
 - **`models/`** builds the predictor input: the observed prefix up to the freeze frame
   (the last visible frame before the cyclist is first hidden), the visibility mask and
   the static map. Nothing else. Baselines live here too.
-- **`eval/`** (milestone 2) scores predictions: coverage of the true point inside each
-  horizon region, and region area.
+- **`eval/`** scores predictions: whether the true point falls inside each horizon
+  region (coverage), and the region's area. Results are reported per scene and per
+  location group. Run `python -m eval.report --scenes web/public/scenes`.
 - **`web/`** is a Vite + TypeScript canvas viewer. It never computes a prediction. It
   plays the observed frames, freezes, draws the tracker path and regions, and asks for
   `truth.json` only when Reveal is pressed.
