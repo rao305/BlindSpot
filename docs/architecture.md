@@ -26,7 +26,9 @@ web/                    draws observed + predictions, fetches truth on Reveal
   timestamp, so predictors can be compared at the same horizon.
 - **`models/`** builds the predictor input: the observed prefix up to the freeze frame
   (the last visible frame before the cyclist is first hidden), the visibility mask and
-  the static map. Nothing else. Baselines live here too.
+  the static map. Nothing else. Three baselines live here: constant velocity, hold
+  last position, and lane-aware, which keeps the fitted speed but follows the bike
+  lane and draws lane-shaped regions instead of circles.
 - **`tracks/`** prepares real tracks: it cuts each track into windows (2 s of history,
   4 s of future, never across a gap in the timestamps) and assigns whole locations to
   train, calibration and test before any window is cut (ADR 0003). A check fails the

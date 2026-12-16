@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from models.baselines import HORIZONS_S, constant_velocity, hold_last
+from models.baselines import HORIZONS_S, constant_velocity, hold_last, lane_aware
 from models.inputs import build_input, freeze_index
 from sim.geometry import Json
 from sim.scene import MANEUVERS, generate, visibility_mask
@@ -130,3 +130,30 @@ def test_hold_last_stays_at_last_sighting() -> None:
     cv = constant_velocity(inp)
     assert [h["radius_m"] for h in pred["horizons"]] == [h["radius_m"] for h in cv["horizons"]]
     assert [r[0] for r in pred["path"]] == [r[0] for r in cv["path"]]
+
+
+def test_lane_aware_follows_the_lane_and_hugs_it() -> None:
+    inp = build_input(observed_from_sim(7, "steady"))
+    assert inp is not None
+    pred = lane_aware(inp)
+    lane = next(b for b in inp.static_local_map["bands"] if b["name"] == "bike_lane")
+    center = inp.static_local_map["bike_lane_center_y"]
+    last = inp.visible_xy[inp.freeze_index]
+    assert last is not None
+    # Never moves backwards along the road, and drifts toward the lane center.
+    xs = [r[1] for r in pred["path"]]
+    assert xs == sorted(xs)
+    assert abs(pred["path"][-1][2] - center) <= abs(last[1] - center) + 1e-9
+    for h in pred["horizons"]:
+        ys = [p[1] for p in h["polygon"]]
+        assert min(ys) >= lane["y_min"] - 0.3 and max(ys) <= lane["y_max"] + 0.3
+        assert h["calibrated"] is False
+
+
+def test_lane_aware_needs_a_bike_lane() -> None:
+    obs = observed_from_sim(7, "steady")
+    obs["static_local_map"] = {**obs["static_local_map"], "bands": []}
+    inp = build_input(obs)
+    assert inp is not None
+    with pytest.raises(ValueError):
+        lane_aware(inp)

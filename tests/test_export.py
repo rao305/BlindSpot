@@ -100,7 +100,7 @@ def test_index_is_sorted_and_has_no_titles() -> None:
     assert all(set(s) == {"scene_id", "label"} for s in index["scenes"])
 
 
-def test_predictions_carry_both_baselines() -> None:
+def test_predictions_carry_every_baseline() -> None:
     files = export_scene(generate(DEFAULT_SEED, "steady"))
     preds = json.loads(files["predictions.json"])["baselines"]
-    assert [p["predictor"] for p in preds] == ["constant_velocity", "hold_last"]
+    assert [p["predictor"] for p in preds] == ["constant_velocity", "hold_last", "lane_aware"]
