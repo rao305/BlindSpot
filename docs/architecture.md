@@ -23,7 +23,11 @@ web/                    draws observed + predictions, fetches truth on Reveal
   a straight line of sight from a fixed observer to the cyclist, tested against the van
   rectangle. `sim/gaps.py` adds controlled gaps: the cyclist is hidden for a fixed
   0.5, 1 or 2 s after the freeze frame (or not at all, as a control), measured by
-  timestamp, so predictors can be compared at the same horizon.
+  timestamp, so predictors can be compared at the same horizon. `sim/turning.py` is
+  the demo scene: a car overtakes the cyclist and turns right across the bike lane,
+  hiding the cyclist from a camera in an oncoming car; the cyclist brakes for it while
+  hidden. Moving blockers are oriented boxes, one per frame, tested with the same line
+  of sight, and they are part of the observed bundle because the camera can see them.
 - **`models/`** builds the predictor input: the observed prefix up to the freeze frame
   (the last visible frame before the cyclist is first hidden), the visibility mask and
   the static map. Nothing else. Three baselines live here: constant velocity, hold

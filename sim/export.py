@@ -37,7 +37,7 @@ def observed_bundle(scene: Scene, mask: list[bool]) -> Json:
         "scene_id": scene.scene_id,
         "source": "simulated",
         "label": "simulated",
-        "location_group": "sim_straight_road_v1",
+        "location_group": scene.location_group,
         "track_id": "cyclist-0",
         "clock_hz": CLOCK_HZ,
         "units": "m",
@@ -48,6 +48,8 @@ def observed_bundle(scene: Scene, mask: list[bool]) -> Json:
                 list(p) if m else None for p, m in zip(scene.truth_xy, mask, strict=True)
             ],
             "mask": mask,
+            # Things that block the view and move. Visible to the camera, so observed.
+            "moving_blockers": [m.to_json() for m in scene.moving_blockers],
         },
     }
 
