@@ -44,7 +44,8 @@ web/                    draws observed + predictions, fetches truth on Reveal
   `tracks/av2.py` does the same for Argoverse 2 motion forecasting scenarios, with the
   city as the location group, so a held-out split holds out a whole city. It needs
   `pyarrow` (`pip install -e .[av2]`). Argoverse 2 is CC BY-NC-SA 4.0 and
-  non-commercial only, and none of its data is kept in the repository.
+  non-commercial only. None of its data files are kept in the repository; the demo media in
+  `docs/media/` adapt its imagery under the same license (see `docs/media/NOTICE.md`).
 - **`eval/`** scores predictions: whether the true point falls inside each horizon
   region (coverage), and the region's area. Results are reported per scene and per
   location group. Run `python -m eval.report --scenes web/public/scenes`.
