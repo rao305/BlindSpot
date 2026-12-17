@@ -20,6 +20,7 @@ const PREDICTORS: Record<string, { title: string; color: string }> = {
   constant_velocity: { title: "Constant velocity", color: "#ffd54f" },
   hold_last: { title: "Hold last position", color: "#ce93d8" },
   lane_aware: { title: "Follows the bike lane", color: "#4dd0e1" },
+  learned: { title: "Learned forecaster", color: "#81c784" },
 };
 
 interface Pane {

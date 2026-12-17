@@ -97,10 +97,15 @@ def test_aggregate_groups_by_location() -> None:
 
 def test_report_runs_on_committed_scenes() -> None:
     rows = score_dir(SCENES)
-    # 5 scenes (4 straight-road, 1 turning car) x 3 predictors x 3 horizons.
-    assert len(rows) == 5 * 3 * 3
+    # 5 scenes (4 straight-road, 1 turning car) x 4 predictors x 3 horizons.
+    assert len(rows) == 5 * 4 * 3
     assert {r.location_group for r in rows} == {"sim_straight_road_v1", "sim_turning_car_v1"}
-    assert {r.predictor for r in rows} == {"constant_velocity", "hold_last", "lane_aware"}
+    assert {r.predictor for r in rows} == {
+        "constant_velocity",
+        "hold_last",
+        "lane_aware",
+        "learned",
+    }
     assert "coverage" in format_table(rows)
 
 
