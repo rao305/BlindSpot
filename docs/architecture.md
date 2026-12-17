@@ -32,7 +32,10 @@ web/                    draws observed + predictions, fetches truth on Reveal
   (the last visible frame before the cyclist is first hidden), the visibility mask and
   the static map. Nothing else. Three baselines live here: constant velocity, hold
   last position, and lane-aware, which keeps the fitted speed but follows the bike
-  lane and draws lane-shaped regions instead of circles.
+  lane and draws lane-shaped regions instead of circles. `models/learned.py` is a
+  small learned forecaster: ridge regression from where the cyclist was over the last
+  2 s to where they are 0.5, 1 and 2 s after the freeze, all in the cyclist's own
+  frame, with elliptical regions sized from the training residuals.
 - **`tracks/`** prepares real tracks: it cuts each track into windows (2 s of history,
   4 s of future, never across a gap in the timestamps) and assigns whole locations to
   train, calibration and test before any window is cut (ADR 0003). A check fails the
@@ -49,6 +52,10 @@ web/                    draws observed + predictions, fetches truth on Reveal
   horizon, chosen on calibration scenes so the scaled regions cover the truth a set
   fraction of the time (90% by default) on fresh scenes. With equal coverage, the
   predictor with the smaller regions is the better one. Run `python -m eval.calibrate`.
+  `eval/forecast.py` trains the learned forecaster, calibrates every predictor on a
+  separate set and compares them on a third: separate seed ranges for simulated
+  scenes, held-out locations for real tracks. Run `python -m eval.forecast --source
+  sim`, or `--source av2 --root <split folder>` for Argoverse 2.
 - **`web/`** is a Vite + TypeScript canvas viewer. It never computes a prediction. It
   plays the observed frames, freezes, draws the tracker path and regions, and asks for
   `truth.json` only when Reveal is pressed.
