@@ -107,3 +107,9 @@ def test_beats_constant_velocity_on_simulated_scenes() -> None:
     cov_c, area_c = rows[("cv", 2.0)]
     assert abs(cov_l - 0.9) < 0.06 and abs(cov_c - 0.9) < 0.06
     assert area_l < area_c
+
+
+def test_committed_sim_model_matches_a_fresh_fit() -> None:
+    from models.trained import SIM_MODEL_PATH, model_json, train_sim_model
+
+    assert SIM_MODEL_PATH.read_text(encoding="utf-8") == model_json(train_sim_model())

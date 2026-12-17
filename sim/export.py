@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
 from models.baselines import BASELINES
-from models.inputs import build_input
+from models.inputs import PredictorInput, build_input
+from models.trained import sim_model
 
 from .geometry import Json
 from .scene import CLOCK_HZ, MANEUVERS, Scene, generate, visibility_mask
@@ -32,6 +34,13 @@ CALIBRATION_COVERAGE = 0.9
 CALIBRATION_SEEDS = range(1000, 1200)
 
 Scales = dict[str, dict[float, float]]
+
+
+def predictors() -> list[tuple[str, Callable[[PredictorInput], Json]]]:
+    """Every predictor the replay shows: the baselines, then the learned forecaster."""
+    out: list[tuple[str, Callable[[PredictorInput], Json]]] = [(f.__name__, f) for f in BASELINES]
+    out.append(("learned", sim_model()))
+    return out
 
 
 def dumps(obj: object) -> str:
@@ -81,15 +90,15 @@ def calibration_scales() -> Scales:
     from eval.calibrate import calibrate, sim_examples
 
     examples = sim_examples(CALIBRATION_SEEDS)
-    return {f.__name__: calibrate(f, examples, CALIBRATION_COVERAGE) for f in BASELINES}
+    return {name: calibrate(f, examples, CALIBRATION_COVERAGE) for name, f in predictors()}
 
 
 def predictions_bundle(observed: Json, scales: Scales | None = None) -> Json:
-    """Baseline outputs for one scene; regions scaled when `scales` is given."""
+    """Every predictor's output for one scene; regions scaled when `scales` is given."""
     from eval.calibrate import apply
 
     inp = build_input(observed)
-    preds = [f(inp) for f in BASELINES] if inp is not None else []
+    preds = [f(inp) for _, f in predictors()] if inp is not None else []
     if scales is not None:
         preds = [apply(p, scales[p["predictor"]], CALIBRATION_COVERAGE) for p in preds]
     return {

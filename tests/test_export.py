@@ -100,10 +100,15 @@ def test_index_is_sorted_and_has_no_titles() -> None:
     assert all(set(s) == {"scene_id", "label"} for s in index["scenes"])
 
 
-def test_predictions_carry_every_baseline() -> None:
+def test_predictions_carry_every_predictor() -> None:
     files = export_scene(generate(DEFAULT_SEED, "steady"))
     preds = json.loads(files["predictions.json"])["baselines"]
-    assert [p["predictor"] for p in preds] == ["constant_velocity", "hold_last", "lane_aware"]
+    assert [p["predictor"] for p in preds] == [
+        "constant_velocity",
+        "hold_last",
+        "lane_aware",
+        "learned",
+    ]
 
 
 def test_exported_regions_are_calibrated_to_ninety_percent() -> None:
