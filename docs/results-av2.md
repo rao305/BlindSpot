@@ -29,4 +29,5 @@ predictor extrapolates, not yet how it does behind a real occluder.
 
 **Attribution.** Argoverse 2 © 2021 Argo AI, LLC, used under
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for
-non-commercial research. No Argoverse data is stored in this repository.
+non-commercial research. No Argoverse data files are stored in this repository. The demo media in
+`docs/media/` adapt its imagery under the same license (see `media/NOTICE.md`).
