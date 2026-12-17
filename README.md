@@ -13,14 +13,15 @@ better prediction.
 ![Tests](https://img.shields.io/badge/tests-117%20passing-brightgreen)
 
 <p align="center">
-  <a href="docs/media/blindspot_x_post_v2.mp4">
-    <img src="docs/media/blindspot_preview.gif" width="800"
-         alt="A real drive: the usual tracker's guess reads 91% risk for a cyclist who isn't there; BlindSpot's region peaks at 27% and holds the cyclist">
+  <a href="docs/media/blindspot_explained.mp4">
+    <img src="docs/media/blindspot_explained_preview.gif" width="360"
+         alt="Simulation: BlindSpot's 2-second forecast covers faster, same-speed and slower riders, so the car brakes early for a cyclist hidden by a van">
   </a>
   <br>
-  <sub><b><a href="docs/media/blindspot_x_post_v2.mp4">Watch the full demo (92 s)</a></b>:
-  real drives side by side, the car's point of view, a driving simulation and the model stats.
-  Footage: Argoverse 2 Sensor Dataset, CC BY-NC-SA 4.0 (see <a href="#data-and-licenses">Data and licenses</a>).</sub>
+  <sub><b><a href="docs/media/blindspot_explained.mp4">Watch BlindSpot explained (29 s)</a></b>:
+  a hidden cyclist in simulation, then real footage where the cyclist reappears inside BlindSpot's region.
+  Real footage: Argoverse 2 Sensor Dataset, CC BY-NC-SA 4.0 (see <a href="#data-and-licenses">Data and licenses</a>).
+  <br>Longer cut: <a href="docs/media/blindspot_x_post_v2.mp4">the 92 s demo</a> with real drives side by side, the car's point of view and the model stats.</sub>
 </p>
 
 ## Results at a glance
@@ -204,7 +205,7 @@ self-driving system.
 - **Argoverse 2** © 2021 Argo AI, LLC, used under
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for
   non-commercial research. No Argoverse 2 data files and no models trained on it are
-  stored in this repository. The demo video and preview in `docs/media/` contain
+  stored in this repository. The demo videos in `docs/media/` contain
   Argoverse 2 camera images and labels with our overlays, so they are shared under the
   same CC BY-NC-SA 4.0 terms (see [docs/media/NOTICE.md](docs/media/NOTICE.md)).
 - **inD** access is pending. See [docs/data-audit-ind.md](docs/data-audit-ind.md).
