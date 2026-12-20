@@ -15,11 +15,11 @@ better prediction.
 <p align="center">
   <a href="docs/media/blindspot_explained.mp4">
     <img src="docs/media/blindspot_explained_preview.gif" width="360"
-         alt="Simulation: BlindSpot's 2-second forecast covers faster, same-speed and slower riders, so the car brakes early for a cyclist hidden by a van">
+         alt="Simulated cyclist crossing with animated charts comparing BlindSpot and constant velocity">
   </a>
   <br>
-  <sub><b><a href="docs/media/blindspot_explained.mp4">Watch BlindSpot explained (29 s)</a></b>:
-  a hidden cyclist in simulation, then real footage where the cyclist reappears inside BlindSpot's region.
+  <sub><b><a href="docs/media/blindspot_explained.mp4">Watch the BlindSpot demo (29 s)</a></b>:
+  Animated charts compare forecast area and hard braking in simulation, then show position error across 23 recorded encounters.
   Real footage: Argoverse 2 Sensor Dataset, CC BY-NC-SA 4.0 (see <a href="#data-and-licenses">Data and licenses</a>).
   <br>Longer cut: <a href="docs/media/blindspot_x_post_v2.mp4">the 92 s demo</a> with real drives side by side, the car's point of view and the model stats.</sub>
 </p>
