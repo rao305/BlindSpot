@@ -1,12 +1,12 @@
 # Media notice
 
-`blindspot_explained.mp4` (the 29 s explainer) and `blindspot_x_post_v2.mp4` (the 92 s demo)
+`crossing-results.mp4` (the 29 s explainer) and `blindspot_x_post_v2.mp4` (the 92 s demo)
 include replays of recorded drives from the **Argoverse 2 Sensor Dataset**, © 2021 Argo AI,
 LLC: camera images, lidar points and human-labeled boxes, with BlindSpot's overlays drawn on
-top. Their driving-simulation parts are our own simulation. `blindspot_explained_preview.gif`
-is a 12 s excerpt from the simulation part of the explainer and holds no Argoverse 2 imagery.
+top. Their driving-simulation parts are our own simulation. `crossing-results.gif`
+shows the full explainer, including the Argoverse 2 replay.
 
-Because they adapt Argoverse 2 material, the two videos are shared under
+Because they adapt Argoverse 2 material, the two videos and animated preview are shared under
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): credit Argoverse 2
 and BlindSpot, non-commercial use only, and share adaptations under the same terms.
 Faces and license plates are blurred in the source dataset.
